@@ -66,6 +66,66 @@
     }
   }
 
+  /* ---------- 방역소식: 원클릭 복사 버튼 (제목·본문·해시태그) ---------- */
+  function legacyCopy(text) {
+    return new Promise(function (resolve, reject) {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.top = "0";
+      ta.style.left = "-9999px";
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      try { ta.setSelectionRange(0, text.length); } catch (e) {}
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      if (ok) resolve(); else reject(new Error("copy failed"));
+    });
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text).catch(function () { return legacyCopy(text); });
+    }
+    return legacyCopy(text);
+  }
+
+  var copyButtons = document.querySelectorAll("[data-copy]");
+  if (copyButtons.length) {
+    var copyStatus = document.querySelector(".copy-status");
+    copyButtons.forEach(function (btn) {
+      var label = btn.textContent;
+      btn.addEventListener("click", function () {
+        var kind = btn.getAttribute("data-copy");
+        var src = document.getElementById("copy-" + kind);
+        if (!src) return;
+        var text = (src.tagName === "TEXTAREA" ? src.value : src.textContent) || "";
+        text = text.replace(/^\s+|\s+$/g, "");
+        copyText(text).then(function () {
+          btn.classList.add("copied");
+          btn.textContent = "복사 완료! ✓";
+          if (copyStatus) {
+            copyStatus.classList.remove("warn");
+            copyStatus.textContent = label + " 완료! 네이버 블로그에 붙여넣기 해 주세요.";
+          }
+          clearTimeout(btn._copyTimer);
+          btn._copyTimer = setTimeout(function () {
+            btn.textContent = label;
+            btn.classList.remove("copied");
+          }, 1800);
+        }).catch(function () {
+          if (copyStatus) {
+            copyStatus.classList.add("warn");
+            copyStatus.textContent = "자동 복사가 안 되면 본문을 길게 눌러 직접 선택해 복사해 주세요.";
+          }
+        });
+      });
+    });
+  }
+
   /* ---------- Lightbox ---------- */
   var lightbox = document.getElementById("lightbox");
   if (!lightbox) return;
